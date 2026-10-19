@@ -1,0 +1,95 @@
+# CBUAE Circular No. 3/2024 — Impairment Reserve Rules
+# Effective: 2024-11-01
+# Source: CBUAE Circular No. 3/2024 on the Introduction of IFRS 9
+#         and the Regulatory Treatment of Provisions
+
+jurisdiction: AE
+regulator: CBUAE
+rule_version: "Circular 3/2024"
+effective_date: "2024-11-01"
+
+# ---------------------------------------------------------------------------
+# Reserve floor
+# ---------------------------------------------------------------------------
+# Minimum general provision = 1.50% of Credit Risk-Weighted Assets.
+# Source: CBUAE Circular 3/2024, Article 5.
+
+reserve_floor:
+  method: percentage_of_credit_rwa
+  percentage: 0.0150
+  description: "1.50% of Credit RWA floor"
+
+# ---------------------------------------------------------------------------
+# Basel III Standardized Risk Weights
+# ---------------------------------------------------------------------------
+# Used to compute Credit RWA for the floor test.
+# Source: CBUAE Basel III Capital Regulations (Standardized Approach),
+#         aligned with BCBS standardized risk weights.
+
+risk_weights:
+  # Retail mortgages — by LTV bucket
+  residential_mortgage:
+    ltv_le_80: 0.35
+    ltv_gt_80: 0.50
+
+  # Corporate — by internal rating
+  corporate:
+    AAA: 0.20
+    AA:  0.20
+    A:   0.50
+    BBB: 0.75
+    BB:  1.00
+    B:   1.50
+    CCC: 1.50
+    D:   1.50
+    unrated: 1.00
+
+  # SME — meets CBUAE SME criteria
+  sme: 0.85
+
+  # Retail personal loans
+  retail_personal: 0.75
+
+  # Credit cards
+  credit_card: 0.75
+
+  # Islamic Murabaha — treated same as equivalent conventional
+  # (uses the corporate rating table for rated exposures)
+
+# ---------------------------------------------------------------------------
+# Staging rules (CBUAE overrides)
+# ---------------------------------------------------------------------------
+# These are loaded by core.staging through the plugin interface.
+
+staging:
+  sicr_dpd_threshold: 30
+  default_dpd_threshold: 90
+  deferral_trigger:
+    count: 3
+    within_months: 24
+    product: wholesale_and_sme
+  cure_period_months: 12
+  back_transition_requires_intermediate_stage: true
+
+# ---------------------------------------------------------------------------
+# Impairment reserve — non-distributable
+# ---------------------------------------------------------------------------
+
+impairment_reserve:
+  account_name: "Non-Distributable Impairment Reserve"
+  transfer_from: "Retained Earnings"
+  distributable: false
+  description: |
+    Per CBUAE Circular 3/2024 Article 6, where the IFRS 9 Stage 1+2
+    provision is lower than the CBUAE general provision floor, the
+    difference must be appropriated from retained earnings to a
+    non-distributable impairment reserve.
+
+# ---------------------------------------------------------------------------
+# Disclosure — reporting currency
+# ---------------------------------------------------------------------------
+
+reporting:
+  currency: AED
+  languages: [en, ar]
+  unit_label: "AED'000"
