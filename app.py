@@ -8,11 +8,13 @@ Run with:
 import io
 import streamlit as st
 import pandas as pd
-from datetime import date
+from datetime import date, datetime
 
 from core.engine import run_ecl
 from data.generator import generate_portfolio
-from core.models import Segment, Stage
+from core.models import (
+    Segment, Stage, Loan, Portfolio, CollateralType, FacilityType
+)
 
 # Reporting imports
 from reporting.excel_report import generate_excel_report
@@ -39,19 +41,62 @@ REPORTING_DATE = date(2026, 10, 19)
 STRESS_IFRS9_REDUCTION = 0.20
 
 # ---------------------------------------------------------------------------
-# Cached data loading
+# Cached data loading (Synthetic Demo)
 # ---------------------------------------------------------------------------
 
 @st.cache_data(show_spinner="Generating synthetic portfolio...")
-def load_portfolio():
+def load_synthetic_portfolio():
     """Load (or generate) the synthetic portfolio. Cached per session."""
     return generate_portfolio(seed=42, reporting_date=REPORTING_DATE)
 
 @st.cache_data(show_spinner="Running ECL pipeline...")
-def load_ecl_results():
-    """Run the full pipeline once, return the result dict."""
-    portfolio = load_portfolio()
+def load_synthetic_ecl_results():
+    """Run the full pipeline once on synthetic data, return the result dict."""
+    portfolio = load_synthetic_portfolio()
     return portfolio, run_ecl(portfolio, jurisdiction="AE", verbose=False)
+
+# ---------------------------------------------------------------------------
+# CSV Upload Parser
+# ---------------------------------------------------------------------------
+
+def parse_uploaded_csv(uploaded_file):
+    """Reads a client CSV and converts it into our Loan objects."""
+    df = pd.read_csv(uploaded_file)
+    loans = []
+    
+    for _, row in df.iterrows():
+        # Handle dates safely
+        def parse_date(d):
+            if pd.isna(d) or not d: return None
+            return datetime.strptime(str(d)[:10], "%Y-%m-%d").date()
+            
+        loan = Loan(
+            loan_id=str(row['loan_id']),
+            segment=Segment(row['segment']),
+            currency=str(row['currency']),
+            outstanding_balance=float(row['outstanding_balance']),
+            undrawn_amount=float(row['undrawn_amount']),
+            facility_type=FacilityType(row['facility_type']),
+            origination_date=parse_date(row.get('origination_date')),
+            maturity_date=parse_date(row.get('maturity_date')),
+            reporting_date=parse_date(row.get('reporting_date')),
+            dpd=int(row['dpd']),
+            internal_rating=row.get('internal_rating') if pd.notna(row.get('internal_rating')) else None,
+            years_in_business=float(row['years_in_business']) if pd.notna(row.get('years_in_business')) else None,
+            collateral_type=CollateralType(row['collateral_type']),
+            collateral_value=float(row['collateral_value']),
+            deferral_count_24m=int(row['deferral_count_24m']),
+            deferral_count_12m=int(row['deferral_count_12m']),
+            is_islamic=str(row['is_islamic']).upper() in ['Y', 'YES', 'TRUE', '1']
+        )
+        loans.append(loan)
+        
+    return Portfolio(
+        name="Uploaded Client Portfolio",
+        jurisdiction="AE",
+        reporting_date=loans[0].reporting_date if loans else datetime.today().date(),
+        loans=loans
+    )
 
 # ---------------------------------------------------------------------------
 # Formatting helpers
@@ -67,10 +112,49 @@ def fmt_pct(value: float, decimals: int = 1) -> str:
     return f"{value*100:.{decimals}f}%"
 
 # ---------------------------------------------------------------------------
-# Load data (cached)
+# Sidebar: Data Source
 # ---------------------------------------------------------------------------
 
-portfolio, results = load_ecl_results()
+with st.sidebar:
+    st.header("Data Source")
+    
+    # 1. Provide a template for the client
+    try:
+        with open("data/sample_portfolio.csv", "rb") as f:
+            st.download_button(
+                label="📥 Download CSV Template",
+                data=f,
+                file_name="ECL_Template.csv",
+                mime="text/csv",
+                help="Use this template to format your bank's loan book."
+            )
+    except FileNotFoundError:
+        st.warning("Template file not found. Generate it first via `python -m data.generator`")
+
+    # 2. Upload their real data
+    uploaded_file = st.file_uploader("Upload your loan book (CSV)", type=["csv"])
+    
+    st.markdown("---")
+    st.markdown("**Demo Mode**")
+    st.caption("If no file is uploaded, the app will use a synthetic AED 12.7B UAE bank portfolio.")
+
+# ---------------------------------------------------------------------------
+# Load data (Uploaded or Cached Synthetic)
+# ---------------------------------------------------------------------------
+
+if uploaded_file is not None:
+    try:
+        with st.spinner("Processing client portfolio..."):
+            portfolio = parse_uploaded_csv(uploaded_file)
+            results = run_ecl(portfolio, jurisdiction="AE", verbose=False)
+        st.sidebar.success(f"Loaded {len(portfolio)} loans from CSV.")
+    except Exception as e:
+        st.sidebar.error(f"Error parsing CSV: {e}")
+        st.stop()
+else:
+    # Fallback to synthetic data
+    portfolio, results = load_synthetic_ecl_results()
+
 ecl = results["ecl"]
 reconciliation = results["reconciliation"]
 
@@ -80,8 +164,8 @@ reconciliation = results["reconciliation"]
 
 st.title("IFRS 9 ECL & CBUAE Reconciliation")
 st.caption(
-    f"UAE Mid-Tier Bank · Synthetic Portfolio · "
-    f"Reporting date: {REPORTING_DATE} · "
+    f"{portfolio.name} · "
+    f"Reporting date: {portfolio.reporting_date} · "
     f"Jurisdiction: AE · Rule: CBUAE {reconciliation.rule_version}"
 )
 
@@ -350,7 +434,7 @@ st.dataframe(
 )
 
 # ---------------------------------------------------------------------------
-# Download section (Batch 10 - Fully Wired)
+# Download section
 # ---------------------------------------------------------------------------
 
 st.markdown("---")
@@ -390,6 +474,6 @@ st.markdown("---")
 st.caption(
     "Model version 0.1 · "
     f"Rule: CBUAE {reconciliation.rule_version} · "
-    "Data: synthetic (seed=42) · "
+    f"Data source: {portfolio.name} · "
     "For demo purposes only"
 )
