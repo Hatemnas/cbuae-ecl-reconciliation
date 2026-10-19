@@ -65,10 +65,20 @@ def parse_uploaded_csv(uploaded_file):
     loans = []
     
     for _, row in df.iterrows():
-        # Handle dates safely
+        # Handle dates safely (supports YYYY-MM-DD and DD/MM/YYYY)
         def parse_date(d):
-            if pd.isna(d) or not d: return None
-            return datetime.strptime(str(d)[:10], "%Y-%m-%d").date()
+            if pd.isna(d) or not d or str(d).strip() == "": 
+                return None
+            
+            # Try the standard format first
+            try:
+                return datetime.strptime(str(d)[:10], "%Y-%m-%d").date()
+            except ValueError:
+                # If that fails, let Pandas figure out the format
+                try:
+                    return pd.to_datetime(d).date()
+                except Exception:
+                    return None
             
         loan = Loan(
             loan_id=str(row['loan_id']),
