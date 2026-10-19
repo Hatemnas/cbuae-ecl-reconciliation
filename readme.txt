@@ -49,7 +49,12 @@ ecl-platform/
 └── docs/
     └── model_validation.md    # Audit document for risk committees
 
+A modular, extensible regulatory reporting platform designed for UAE banks to automate Expected Credit Loss (ECL) calculations and the CBUAE Circular 3/2024 Impairment Reserve reconciliation.
 
+## 📖 1. The Business Problem
+Under UAE regulations, banks must calculate provisions twice:
+1.  **Accounting (IFRS 9):** Expected Credit Losses (Stage 1, 2, and 3).
+2.  **Regulatory (CBUAE Circular 3/2024):** A floor of 1.50% of Credit Risk-Weighted Assets (RWA).
 
 Here is the complete, comprehensive `README.md` file for your project. It contains every detail needed to understand the architecture, run the app, modify the parameters, and explain the business logic to a CFO or auditor.
 
@@ -232,5 +237,6 @@ To share this with a client:
 4. Select the repository and set the Main file path to `app.py`.
 5. Click Deploy. (Ensure `venv/` is in your `.gitignore` so it doesn't upload 10,000 local files).
 
+Historically, this reconciliation takes weeks in Excel. This tool automates the entire pipeline in seconds, provides a full audit trail, and generates bilingual (English/Arabic) reports.
 
 ```
